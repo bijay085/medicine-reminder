@@ -31,7 +31,9 @@ Always use `X.Y` here, never a real version number: release notes are found by m
 - None.
 
 ### Fixes
-- The screens look like the earlier app again: its fonts, colours, buttons, cards, timeline and bottom bar.
+- The screens look like the earlier app again: its fonts, colours, buttons, cards, switches, dialogs, timeline and bottom bar.
+- Each reminder shows as its own notification, as before.
+- Typing in a time box replaces the old digits.
 
 ## [1.1] - 2026-12-27
 

@@ -16,7 +16,7 @@ private val DAY_NAMES = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
 private fun describe(alarm: Alarm): String {
     if (alarm.repeat == "once" && alarm.date != null) {
-        return "${shortDate(LocalDate.parse(alarm.date))} · ${clock(LocalTime.parse(alarm.time))}"
+        return "${alarmDate(LocalDate.parse(alarm.date))}, ${clock(LocalTime.parse(alarm.time))}"
     }
     val days = alarm.weekdays.sorted()
     val names = if (days.size == 7) "Every day" else days.joinToString { DAY_NAMES[it] }

@@ -74,9 +74,17 @@ fun TodayScreen(data: AppData, now: Long, update: ((AppData) -> AppData) -> Unit
             }
         }
 
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
-            Title("Timeline")
-            if (!narrow) Caption("Tap a meal card to change its time")
+        val hint = "Tap a meal card to change its time"
+        if (narrow) {
+            Column(Modifier.padding(bottom = 10.dp), Arrangement.spacedBy(4.dp)) {
+                Title("Timeline")
+                Caption(hint)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
+                Title("Timeline")
+                Caption(hint)
+            }
         }
 
         items.forEach { item ->
@@ -175,16 +183,29 @@ fun TodayScreen(data: AppData, now: Long, update: ((AppData) -> AppData) -> Unit
                 Text("Today’s $meal", style = Type.h1.copy(fontSize = 19.sp, lineHeight = 24.sp))
                 Muted("Only today’s linked reminders will move.")
                 TimeField("Time", time) { time = it }
-                AppButton("Save for today", Modifier.fillMaxWidth()) {
-                    update { it.copy(mealOverrides = it.mealOverrides + (key to (it.mealOverrides[key].orEmpty() + (meal to time)))) }
-                    editingMeal = null
-                }
-                AppButton("Use default", Modifier.fillMaxWidth(), Kind.Secondary) {
-                    update {
-                        val times = it.mealOverrides[key].orEmpty() - meal
-                        it.copy(mealOverrides = if (times.isEmpty()) it.mealOverrides - key else it.mealOverrides + (key to times))
+                val useDefault: @Composable (Modifier) -> Unit = { modifier ->
+                    AppButton("Use default", modifier, Kind.Secondary) {
+                        update {
+                            val times = it.mealOverrides[key].orEmpty() - meal
+                            it.copy(mealOverrides = if (times.isEmpty()) it.mealOverrides - key else it.mealOverrides + (key to times))
+                        }
+                        editingMeal = null
                     }
-                    editingMeal = null
+                }
+                val saveToday: @Composable (Modifier) -> Unit = { modifier ->
+                    AppButton("Save for today", modifier) {
+                        update { it.copy(mealOverrides = it.mealOverrides + (key to (it.mealOverrides[key].orEmpty() + (meal to time)))) }
+                        editingMeal = null
+                    }
+                }
+                if (narrow) {
+                    useDefault(Modifier.fillMaxWidth())
+                    saveToday(Modifier.fillMaxWidth())
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        useDefault(Modifier.weight(1f))
+                        saveToday(Modifier.weight(1f))
+                    }
                 }
             }
         }

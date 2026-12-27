@@ -1,5 +1,17 @@
 package com.medicinereminder.app
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import kotlinx.coroutines.delay
 import android.app.DatePickerDialog
 import android.content.Context
 import android.media.MediaPlayer
@@ -122,6 +134,7 @@ fun clock(time: LocalTime): String = DateTimeFormatter.ofLocalizedTime(FormatSty
 fun clock(stamp: String): String = clock(Instant.parse(stamp).toEpochMilli())
 fun longDay(date: LocalDate): String = formatter("EEEE, MMMM d").format(date)
 fun shortDate(date: LocalDate): String = formatter("EEE, MMM d, yyyy").format(date)
+fun alarmDate(date: LocalDate): String = formatter("EEE, MMM d").format(date)
 fun dayAndTime(millis: Long): String =
     formatter("EEE ").format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())) + clock(millis)
 fun plain(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
@@ -191,10 +204,11 @@ fun GlassCard(
 ) {
     val shape = RoundedCornerShape(18.dp)
     Column(
-        modifier.fillMaxWidth().clip(shape).background(Colors.card)
+        modifier.fillMaxWidth().then(if (onClick == null) Modifier else Modifier.press(0.75f, onClick = onClick))
+            .clip(shape).background(Colors.card)
             .background(Brush.linearGradient(listOf(Color(0x12FFFFFF), Color(0x03FFFFFF))))
             .border(1.dp, Colors.border, shape)
-            .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
+            
             .padding(padding),
         Arrangement.spacedBy(gap.dp),
         content = content,
@@ -207,6 +221,18 @@ fun IconBox(icon: ImageVector, size: Int = 38, corner: Int = 12, glyph: Int = 20
     Box(Modifier.size(size.dp).background(fill, RoundedCornerShape(corner.dp)), Alignment.Center) {
         Icon(icon, null, Modifier.size(glyph.dp), tint)
     }
+
+/** The old app's touch feedback: the control fades (and buttons shrink a little) instead of rippling. */
+@Composable
+fun Modifier.press(dim: Float, shrink: Float = 1f, enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    return graphicsLayer {
+        alpha = if (pressed) dim else 1f
+        scaleX = if (pressed) shrink else 1f
+        scaleY = if (pressed) shrink else 1f
+    }.clickable(source, null, enabled, role = role, onClick = onClick)
+}
 
 enum class Kind { Primary, Secondary, Danger }
 
@@ -231,8 +257,7 @@ fun AppButton(
         Kind.Danger -> Modifier.background(Color(0xFF3A1826)).border(1.dp, Color(0xFF6B3040), shape)
     }
     Row(
-        modifier.alpha(if (enabled) 1f else 0.45f).clip(shape).then(fill)
-            .clickable(enabled, role = Role.Button, onClick = onClick)
+        modifier.alpha(if (enabled) 1f else 0.45f).press(0.78f, 0.985f, enabled, onClick = onClick).clip(shape).then(fill)
             .heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 12.dp),
         Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
@@ -263,14 +288,25 @@ fun ErrorBox(text: String, color: Color = Colors.danger, background: Color = Col
         style = Type.body, color = color,
     )
 
+/** Drawn like the platform switch the old app used: a thin track with a larger thumb over it. */
 @Composable
-fun AppSwitch(checked: Boolean, description: String, onChange: (Boolean) -> Unit) = Switch(
-    checked, onChange, Modifier.semantics { contentDescription = description },
-    colors = SwitchDefaults.colors(
-        checkedThumbColor = Colors.primary, checkedTrackColor = Colors.primaryPressed, checkedBorderColor = Colors.primaryPressed,
-        uncheckedThumbColor = Color(0xFFEDEBFA), uncheckedTrackColor = Color(0xFF4A466B), uncheckedBorderColor = Color(0xFF4A466B),
-    ),
-)
+fun AppSwitch(checked: Boolean, description: String, onChange: (Boolean) -> Unit) {
+    val x by animateDpAsState(if (checked) 20.dp else 0.dp, label = "switch")
+    Box(
+        Modifier.size(40.dp, 32.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = description },
+        Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier.padding(horizontal = 3.dp).fillMaxWidth().height(14.dp)
+                .background(if (checked) Colors.primaryPressed else Color(0xFF4A466B), CircleShape),
+        )
+        Box(
+            Modifier.offset(x = x).size(20.dp).shadow(2.dp, CircleShape)
+                .background(if (checked) Colors.primary else Color(0xFFEDEBFA), CircleShape),
+        )
+    }
+}
 
 @Composable
 private fun Chip(text: String, selected: Boolean, minWidth: Int, onClick: () -> Unit) {
@@ -278,7 +314,8 @@ private fun Chip(text: String, selected: Boolean, minWidth: Int, onClick: () -> 
     Box(
         Modifier.clip(shape).background(if (selected) Colors.accentSoft else Colors.input)
             .border(if (selected) 1.5.dp else 1.dp, if (selected) Colors.accent else Colors.border, shape)
-            .selectable(selected, onClick = onClick)
+            .semantics { this.selected = selected }
+            .press(0.72f, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 42.dp).widthIn(min = minWidth.dp).padding(horizontal = 14.dp),
         Alignment.Center,
     ) {
@@ -318,13 +355,14 @@ fun Field(
     placeholder: String = "",
     keyboard: KeyboardType = KeyboardType.Text,
     lines: Int = 1,
+    caps: KeyboardCapitalization = KeyboardCapitalization.Sentences,
 ) = Column(modifier, Arrangement.spacedBy(8.dp)) {
     Label(label)
     BasicTextField(
         value, onChange,
         Modifier.fillMaxWidth().semantics { contentDescription = label },
         textStyle = Type.input,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        keyboardOptions = KeyboardOptions(capitalization = caps, keyboardType = keyboard),
         singleLine = lines == 1,
         cursorBrush = SolidColor(Colors.accent),
         decorationBox = { inner ->
@@ -359,22 +397,41 @@ fun TimeField(label: String, value: String, onChange: (String) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val centered = Type.input.copy(fontSize = 17.sp, textAlign = TextAlign.Center)
 
+            // Focusing a box selects its digits, so typing replaces them.
             @Composable
-            fun box(text: String, hint: String, description: String, set: (String) -> Unit) = BasicTextField(
-                text,
-                { set(it.filter(Char::isDigit).take(2)); commit() },
-                Modifier.width(56.dp).semantics { contentDescription = "$label $description" },
-                textStyle = centered,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                cursorBrush = SolidColor(Colors.accent),
-                decorationBox = { inner ->
-                    Box(Modifier.inputBox().heightIn(min = 48.dp), Alignment.Center) {
-                        if (text.isEmpty()) Text(hint, style = centered, color = Colors.placeholder)
-                        inner()
+            fun box(text: String, hint: String, description: String, set: (String) -> Unit) {
+                var field by remember { mutableStateOf(TextFieldValue(text)) }
+                var focused by remember { mutableStateOf(false) }
+                LaunchedEffect(focused) {
+                    if (focused) {
+                        delay(50) // after the tap has placed its cursor
+                        field = field.copy(selection = TextRange(0, 2))
                     }
-                },
-            )
+                }
+                BasicTextField(
+                    field.copy(text = text),
+                    { typed ->
+                        val digits = typed.text.filter(Char::isDigit).take(2)
+                        field = typed.copy(text = digits)
+                        if (digits != text) {
+                            set(digits)
+                            commit()
+                        }
+                    },
+                    Modifier.width(56.dp).onFocusChanged { focused = it.isFocused }
+                        .semantics { contentDescription = "$label $description" },
+                    textStyle = centered,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    cursorBrush = SolidColor(Colors.accent),
+                    decorationBox = { inner ->
+                        Box(Modifier.inputBox().heightIn(min = 48.dp), Alignment.Center) {
+                            if (text.isEmpty()) Text(hint, style = centered, color = Colors.placeholder)
+                            inner()
+                        }
+                    },
+                )
+            }
             box(hour, "8", "hour") { hour = it }
             Text(":", fontSize = 18.sp)
             box(minute, "00", "minute") { minute = it }
@@ -407,7 +464,8 @@ fun DateField(label: String, value: String, minimum: LocalDate? = null, onChange
         Box(
             Modifier.fillMaxWidth().inputBox().clickable(role = Role.Button) {
                 val dialog = DatePickerDialog(
-                    context, { _, year, month, day -> onChange(LocalDate.of(year, month + 1, day).toString()) },
+                    context, android.R.style.Theme_Material_Light_Dialog,
+                    { _, year, month, day -> onChange(LocalDate.of(year, month + 1, day).toString()) },
                     date.year, date.monthValue - 1, date.dayOfMonth,
                 )
                 if (minimum != null) {
@@ -421,21 +479,37 @@ fun DateField(label: String, value: String, minimum: LocalDate? = null, onChange
 }
 
 @Composable
-fun Confirm(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(title) },
-    text = { Text(text) },
-    confirmButton = { TextButton({ onDismiss(); onConfirm() }) { Text(action, color = Colors.danger) } },
-    dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
-)
+fun Confirm(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val dialog = android.app.AlertDialog.Builder(context, android.R.style.Theme_Material_Light_Dialog_Alert)
+            .setTitle(title)
+            .setMessage(text)
+            .setPositiveButton(action) { _, _ -> onConfirm() }
+            .setNegativeButton("Cancel", null)
+            .setOnDismissListener { onDismiss() }
+            .show()
+        onDispose {
+            dialog.setOnDismissListener(null)
+            dialog.dismiss()
+        }
+    }
+}
 
 @Composable
 fun Notice(message: Pair<String, String>?, onDismiss: () -> Unit) {
     if (message == null) return
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(message.first) },
-        text = { Text(message.second) },
-        confirmButton = { TextButton(onDismiss) { Text("OK") } },
-    )
+    val context = LocalContext.current
+    DisposableEffect(message) {
+        val dialog = android.app.AlertDialog.Builder(context, android.R.style.Theme_Material_Light_Dialog_Alert)
+            .setTitle(message.first)
+            .setMessage(message.second)
+            .setPositiveButton("OK", null)
+            .setOnDismissListener { onDismiss() }
+            .show()
+        onDispose {
+            dialog.setOnDismissListener(null)
+            dialog.dismiss()
+        }
+    }
 }

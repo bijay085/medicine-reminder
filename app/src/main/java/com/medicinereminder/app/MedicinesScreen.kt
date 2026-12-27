@@ -1,5 +1,7 @@
 package com.medicinereminder.app
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -184,7 +186,7 @@ private fun MedicineForm(activity: MainActivity, medicine: Medicine?, onCancel: 
     Page(
         {
             Column {
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().background(Color(0x660C081E)).heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         Modifier.width(76.dp).heightIn(min = 40.dp).clickable(role = Role.Button, onClick = onCancel),
                         verticalAlignment = Alignment.CenterVertically,
@@ -241,9 +243,22 @@ private fun MedicineForm(activity: MainActivity, medicine: Medicine?, onCancel: 
         }
 
         GlassCard(padding = card, gap = 20) {
-            Field("Medicine name", name, { name = it }, placeholder = "e.g. Amoxicillin")
-            Field("Pills per dose", amount, { amount = it }, placeholder = "1", keyboard = KeyboardType.Decimal)
-            Field("Pills you have", total, { total = it }, placeholder = "30", keyboard = KeyboardType.Number)
+            Field("Medicine name", name, { name = it }, placeholder = "e.g. Amoxicillin", caps = KeyboardCapitalization.Words)
+            val perDoseField: @Composable (Modifier) -> Unit = {
+                Field("Pills per dose", amount, { amount = it }, it, placeholder = "1", keyboard = KeyboardType.Decimal)
+            }
+            val totalField: @Composable (Modifier) -> Unit = {
+                Field("Pills you have", total, { total = it }, it, placeholder = "30", keyboard = KeyboardType.Number)
+            }
+            if (LocalConfiguration.current.screenWidthDp < 520) {
+                perDoseField(Modifier.fillMaxWidth())
+                totalField(Modifier.fillMaxWidth())
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    perDoseField(Modifier.weight(1f))
+                    totalField(Modifier.weight(1f))
+                }
+            }
             DateField("Start date", start) { start = it }
             val perDose = number(amount)
             val quantity = number(total)

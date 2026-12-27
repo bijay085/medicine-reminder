@@ -40,7 +40,7 @@ fun syncReminders(context: Context, data: AppData = loadData(context)) {
     val from = prefs(context).getLong(NEXT_KEY, Long.MAX_VALUE)
     if (from <= now) {
         // Missed while the phone was off: deliver at most the last day.
-        reminders(data, maxOf(from, now - 24 * 3_600_000L), now).forEach { notify(context, it.key, it.title, it.body) }
+        reminders(data, maxOf(from, now - 24 * 3_600_000L), now).forEach { notify(context, "${it.key}@${it.at}", it.title, it.body) }
     }
     val next = nextWake(data, now)
     prefs(context).edit().putLong(NEXT_KEY, next).commit()
@@ -100,7 +100,7 @@ private fun notify(context: Context, key: String, title: String, body: String) {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_TEST) {
-            notify(context, "test", "Test reminder", "This is what your reminders will look and sound like.")
+            notify(context, "test@${System.currentTimeMillis()}", "Test reminder", "This is what your reminders will look and sound like.")
         } else {
             syncReminders(context)
         }

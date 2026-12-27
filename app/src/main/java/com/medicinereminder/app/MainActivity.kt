@@ -1,5 +1,7 @@
 package com.medicinereminder.app
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -8,7 +10,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -143,7 +144,8 @@ private fun BottomNav(active: Screen, onChange: (Screen) -> Unit) {
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
                     .background(if (selected) Colors.accentSoft else Color.Transparent)
-                    .selectable(selected, role = Role.Tab) { onChange(it) }
+                    .semantics { this.selected = selected }
+                    .press(0.68f, role = Role.Tab) { onChange(it) }
                     .heightIn(min = 52.dp),
                 Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 Alignment.CenterHorizontally,
