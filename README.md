@@ -33,7 +33,7 @@ The app does not infer dosage from a medicine name and does not provide medical 
 Open the project in Android Studio, or with the Android SDK and Java 17+ available:
 
 ```bash
-./gradlew :app:testReleaseUnitTest   # logic tests
+./gradlew :app:testDebugUnitTest   # logic tests
 ./gradlew :app:assembleRelease       # unsigned release APK
 ```
 
