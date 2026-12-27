@@ -7,6 +7,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -84,43 +93,66 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        Column(
+        Box(
             Modifier.fillMaxSize()
                 .background(Brush.linearGradient(listOf(Colors.background, Colors.backgroundMid, Colors.backgroundEnd)))
-                .safeDrawingPadding(),
+                .drawBehind {
+                    // The three faint circles of the old background: diameter, then the circle's top-left corner.
+                    fun orb(color: Color, size: Float, x: Float, y: Float) =
+                        drawCircle(color, size.dp.toPx() / 2, Offset(x + size.dp.toPx() / 2, y + size.dp.toPx() / 2))
+                    orb(Color(0x14C29BFF), 260f, this.size.width - 120.dp.toPx(), -140.dp.toPx())
+                    orb(Color(0x0DFF8FCF), 180f, -120.dp.toPx(), 300.dp.toPx())
+                    orb(Color(0x0F5FF5D2), 300f, this.size.width - 140.dp.toPx(), this.size.height - 120.dp.toPx())
+                },
         ) {
-            if (saveFailed) {
-                Text(
-                    "Changes could not be saved on this device.",
-                    Modifier.fillMaxWidth().background(Colors.dangerSoft).padding(16.dp, 10.dp),
-                    color = Colors.danger, fontSize = 13.sp, textAlign = TextAlign.Center,
-                )
-            }
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-                    when (screen) {
-                        Screen.Today -> TodayScreen(data, now, ::update) { screen = Screen.Medicines }
-                        Screen.Medicines -> MedicinesScreen(this@MainActivity, data, ::update)
-                        Screen.Alarms -> AlarmsScreen(this@MainActivity, data, ::update)
-                        Screen.History -> HistoryScreen(data)
-                        Screen.Settings -> SettingsScreen(this@MainActivity, data, ::update)
-                    }
-                }
-            }
-            NavigationBar(containerColor = Colors.navigation, windowInsets = WindowInsets(0)) {
-                Screen.entries.forEach {
-                    NavigationBarItem(
-                        selected = screen == it,
-                        onClick = { screen = it },
-                        icon = { Icon(if (screen == it) it.activeIcon else it.icon, null) },
-                        label = { Text(it.name, fontSize = 11.sp, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Colors.accent, selectedTextColor = Colors.accent,
-                            indicatorColor = Colors.accentSoft,
-                            unselectedIconColor = Colors.muted, unselectedTextColor = Colors.muted,
-                        ),
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                if (saveFailed) {
+                    Text(
+                        "Changes could not be saved on this device.",
+                        Modifier.fillMaxWidth().background(Colors.dangerSoft).padding(16.dp, 10.dp),
+                        style = Type.link, color = Colors.danger, textAlign = TextAlign.Center,
                     )
                 }
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+                        when (screen) {
+                            Screen.Today -> TodayScreen(data, now, ::update) { screen = Screen.Medicines }
+                            Screen.Medicines -> MedicinesScreen(this@MainActivity, data, ::update)
+                            Screen.Alarms -> AlarmsScreen(this@MainActivity, data, ::update)
+                            Screen.History -> HistoryScreen(data)
+                            Screen.Settings -> SettingsScreen(this@MainActivity, data, ::update)
+                        }
+                    }
+                }
+                BottomNav(screen) { screen = it }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomNav(active: Screen, onChange: (Screen) -> Unit) {
+    val shell = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(shell).background(Colors.navigation).border(1.dp, Colors.border, shell).padding(5.dp),
+    ) {
+        Screen.entries.forEach {
+            val selected = active == it
+            val color = if (selected) Colors.accent else Colors.muted
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
+                    .background(if (selected) Colors.accentSoft else Color.Transparent)
+                    .selectable(selected, role = Role.Tab) { onChange(it) }
+                    .heightIn(min = 52.dp),
+                Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                Alignment.CenterHorizontally,
+            ) {
+                Icon(if (selected) it.activeIcon else it.icon, null, Modifier.size(20.dp), color)
+                Text(
+                    it.name, maxLines = 1, color = color,
+                    style = Type.link.copy(fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold),
+                )
             }
         }
     }

@@ -3,7 +3,22 @@ package com.medicinereminder.app
 import android.app.DatePickerDialog
 import android.content.Context
 import android.media.MediaPlayer
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,19 +52,52 @@ object Colors {
     val backgroundEnd = Color(0xFF1C1142)
     val navigation = Color(0x8C120C2A)
     val card = Color(0xFF16112C)
+    val faint = Color(0x12FFFFFF)
+    val input = Color(0x730A0A1A)
     val dialog = Color(0xFF1C1636)
     val ink = Color(0xFFF9F7FF)
     val muted = Color(0xFFADA8CC)
+    val placeholder = Color(0xFF6E6890)
     val primary = Color(0xFF5FF5D2)
+    val primaryPressed = Color(0xFF33DCB6)
     val primaryInk = Color(0xFF04261F)
     val primarySoft = Color(0x295FF5D2)
     val accent = Color(0xFFB99BFF)
     val accentSoft = Color(0x29B99BFF)
     val border = Color(0x24FFFFFF)
+    val borderStrong = Color(0x42FFFFFF)
     val danger = Color(0xFFFF9FB0)
     val dangerSoft = Color(0x29FF6381)
     val warning = Color(0xFFFFD37A)
     val warningSoft = Color(0x29FFC35A)
+}
+
+private val Grotesk = FontFamily(
+    Font(R.font.space_grotesk_medium, FontWeight.Medium),
+    Font(R.font.space_grotesk_bold, FontWeight.Bold),
+)
+private val Jakarta = FontFamily(
+    Font(R.font.jakarta_regular, FontWeight.Normal),
+    Font(R.font.jakarta_medium, FontWeight.Medium),
+    Font(R.font.jakarta_semibold, FontWeight.SemiBold),
+    Font(R.font.jakarta_bold, FontWeight.Bold),
+    Font(R.font.jakarta_extrabold, FontWeight.ExtraBold),
+)
+
+private fun style(family: FontFamily, weight: FontWeight, size: Int, line: Int, color: Color) =
+    TextStyle(color = color, fontFamily = family, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+
+/** The React Native app's type scale. */
+object Type {
+    val eyebrow = style(Jakarta, FontWeight.ExtraBold, 11, 14, Colors.accent).copy(letterSpacing = 1.4.sp)
+    val h1 = style(Grotesk, FontWeight.Bold, 21, 32, Colors.ink)
+    val h2 = style(Grotesk, FontWeight.Bold, 16, 24, Colors.ink)
+    val h3 = style(Jakarta, FontWeight.Bold, 14, 19, Colors.ink)
+    val stat = style(Grotesk, FontWeight.Bold, 34, 50, Colors.ink)
+    val body = style(Jakarta, FontWeight.Normal, 13, 19, Colors.muted)
+    val input = style(Jakarta, FontWeight.Medium, 15, 20, Colors.ink)
+    val caption = style(Jakarta, FontWeight.Medium, 12, 16, Colors.muted)
+    val link = style(Jakarta, FontWeight.Bold, 13, 17, Colors.accent)
 }
 
 @Composable
@@ -60,7 +108,11 @@ fun AppTheme(content: @Composable () -> Unit) = MaterialTheme(
         surfaceContainerHigh = Colors.dialog, onSurfaceVariant = Colors.muted, error = Colors.danger,
     ),
 ) {
-    CompositionLocalProvider(LocalContentColor provides Colors.ink, content = content)
+    CompositionLocalProvider(
+        LocalContentColor provides Colors.ink,
+        LocalTextStyle provides Type.body.copy(color = Color.Unspecified),
+        content = content,
+    )
 }
 
 private fun formatter(pattern: String) = DateTimeFormatter.ofPattern(pattern, Locale.getDefault())
@@ -82,48 +134,79 @@ fun playSound(context: Context, sound: Int) {
     }
 }
 
+/** A screen: header that stays put, content that scrolls under it. */
 @Composable
-fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
-    content = content,
-)
+fun Page(
+    header: @Composable () -> Unit,
+    gap: Int = 14,
+    content: @Composable ColumnScope.() -> Unit,
+) = Column(Modifier.fillMaxSize()) {
+    header()
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(gap.dp),
+        content = content,
+    )
+}
 
 @Composable
 fun Header(eyebrow: String, title: String, subtitle: String? = null, action: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+        Arrangement.spacedBy(12.dp),
+        if (subtitle == null) Alignment.CenterVertically else Alignment.Top,
+    ) {
         Column(Modifier.weight(1f)) {
-            Text(eyebrow, color = Colors.accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-            Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            if (subtitle != null) Muted(subtitle)
+            Text(eyebrow, style = Type.eyebrow)
+            Text(title, Modifier.padding(top = 2.dp), style = Type.h1)
+            if (subtitle != null) Text(subtitle, Modifier.padding(top = 6.dp), style = Type.body)
         }
         action()
     }
 }
 
 @Composable
-fun Title(text: String, color: Color = Colors.ink) = Text(text, color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+fun Title(text: String, modifier: Modifier = Modifier, color: Color = Colors.ink) =
+    Text(text, modifier, style = Type.h2, color = color)
 
 @Composable
-fun Label(text: String) = Text(text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+fun Label(text: String) = Text(text, style = Type.h3)
 
 @Composable
-fun Muted(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = Colors.muted, fontSize = 13.sp)
+fun Muted(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = Type.body)
 
+@Composable
+fun Caption(text: String, modifier: Modifier = Modifier, color: Color = Colors.muted) =
+    Text(text, modifier, style = Type.caption, color = color)
+
+/** A solid dark card with a faint diagonal sheen. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
+    padding: PaddingValues = PaddingValues(18.dp),
+    gap: Int = 0,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val inner: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().padding(18.dp), Arrangement.spacedBy(10.dp), content = content)
-    }
     val shape = RoundedCornerShape(18.dp)
-    val border = BorderStroke(1.dp, Colors.border)
-    if (onClick == null) Surface(modifier.fillMaxWidth(), shape, Colors.card, Colors.ink, border = border, content = inner)
-    else Surface(onClick, modifier.fillMaxWidth(), shape = shape, color = Colors.card, contentColor = Colors.ink, border = border, content = inner)
+    Column(
+        modifier.fillMaxWidth().clip(shape).background(Colors.card)
+            .background(Brush.linearGradient(listOf(Color(0x12FFFFFF), Color(0x03FFFFFF))))
+            .border(1.dp, Colors.border, shape)
+            .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
+            .padding(padding),
+        Arrangement.spacedBy(gap.dp),
+        content = content,
+    )
 }
+
+/** The small rounded square behind a card's icon. */
+@Composable
+fun IconBox(icon: ImageVector, size: Int = 38, corner: Int = 12, glyph: Int = 20, tint: Color = Colors.accent, fill: Color = Color(0x14FFFFFF)) =
+    Box(Modifier.size(size.dp).background(fill, RoundedCornerShape(corner.dp)), Alignment.Center) {
+        Icon(icon, null, Modifier.size(glyph.dp), tint)
+    }
 
 enum class Kind { Primary, Secondary, Danger }
 
@@ -136,20 +219,26 @@ fun AppButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val (container, content) = when (kind) {
-        Kind.Primary -> Colors.primary to Colors.primaryInk
-        Kind.Secondary -> Color(0xFF2A2450) to Colors.ink
-        Kind.Danger -> Color(0xFF3A1826) to Colors.danger
+    val content = when (kind) {
+        Kind.Primary -> Colors.primaryInk
+        Kind.Secondary -> Colors.ink
+        Kind.Danger -> Colors.danger
     }
-    Button(
-        onClick, modifier.heightIn(min = 48.dp), enabled, RoundedCornerShape(12.dp),
-        ButtonDefaults.buttonColors(container, content),
+    val shape = RoundedCornerShape(12.dp)
+    val fill = when (kind) {
+        Kind.Primary -> Modifier.background(Brush.linearGradient(listOf(Colors.primary, Colors.primaryPressed)))
+        Kind.Secondary -> Modifier.background(Color(0xFF2A2450)).border(1.dp, Color(0xFF4A4270), shape)
+        Kind.Danger -> Modifier.background(Color(0xFF3A1826)).border(1.dp, Color(0xFF6B3040), shape)
+    }
+    Row(
+        modifier.alpha(if (enabled) 1f else 0.45f).clip(shape).then(fill)
+            .clickable(enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Icon(icon, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(label, fontWeight = FontWeight.Bold)
+        if (icon != null) Icon(icon, null, Modifier.size(18.dp), content)
+        Text(label, style = Type.h3, color = content, textAlign = TextAlign.Center)
     }
 }
 
@@ -158,33 +247,52 @@ fun FullButton(label: String, kind: Kind = Kind.Primary, icon: ImageVector? = nu
     AppButton(label, Modifier.fillMaxWidth(), kind, icon, enabled, onClick)
 
 @Composable
-fun EmptyCard(icon: ImageVector, title: String, text: String, action: @Composable () -> Unit = {}) = GlassCard {
-    Icon(icon, null, tint = Colors.accent)
-    Title(title)
-    Muted(text)
-    action()
-}
+fun EmptyCard(icon: ImageVector, title: String, text: String, action: @Composable () -> Unit = {}) =
+    GlassCard(padding = PaddingValues(20.dp), gap = 12) {
+        IconBox(icon, 48, 16, 24, fill = Colors.accentSoft)
+        Title(title)
+        Muted(text)
+        action()
+    }
 
 @Composable
 fun ErrorBox(text: String, color: Color = Colors.danger, background: Color = Colors.dangerSoft) =
-    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), background) {
-        Text(text, Modifier.padding(12.dp), color = color, fontSize = 13.sp)
+    Text(
+        text,
+        Modifier.fillMaxWidth().background(background, RoundedCornerShape(12.dp)).padding(12.dp),
+        style = Type.body, color = color,
+    )
+
+@Composable
+fun AppSwitch(checked: Boolean, description: String, onChange: (Boolean) -> Unit) = Switch(
+    checked, onChange, Modifier.semantics { contentDescription = description },
+    colors = SwitchDefaults.colors(
+        checkedThumbColor = Colors.primary, checkedTrackColor = Colors.primaryPressed, checkedBorderColor = Colors.primaryPressed,
+        uncheckedThumbColor = Color(0xFFEDEBFA), uncheckedTrackColor = Color(0xFF4A466B), uncheckedBorderColor = Color(0xFF4A466B),
+    ),
+)
+
+@Composable
+private fun Chip(text: String, selected: Boolean, minWidth: Int, onClick: () -> Unit) {
+    val shape = CircleShape
+    Box(
+        Modifier.clip(shape).background(if (selected) Colors.accentSoft else Colors.input)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) Colors.accent else Colors.border, shape)
+            .selectable(selected, onClick = onClick)
+            .heightIn(min = 42.dp).widthIn(min = minWidth.dp).padding(horizontal = 14.dp),
+        Alignment.Center,
+    ) {
+        Text(text, style = if (selected) Type.link else Type.caption.copy(fontSize = 13.sp))
     }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> Chips(label: String, options: List<Pair<T, String>>, selected: (T) -> Boolean, onClick: (T) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Label(label)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { (value, text) ->
-                FilterChip(
-                    selected(value), { onClick(value) }, { Text(text) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        labelColor = Colors.muted, selectedContainerColor = Colors.accentSoft, selectedLabelColor = Colors.accent,
-                    ),
-                )
-            }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { (value, text) -> Chip(text, selected(value), 48) { onClick(value) } }
         }
     }
 }
@@ -197,6 +305,10 @@ fun WeekdayPicker(value: List<Int>, onChange: (List<Int>) -> Unit) = Chips(
     { it in value },
 ) { day -> onChange(if (day in value) value - day else value + day) }
 
+/** The bordered box shared by text, time and date inputs. */
+private fun Modifier.inputBox(): Modifier = clip(RoundedCornerShape(13.dp)).background(Colors.input)
+    .border(1.dp, Colors.border, RoundedCornerShape(13.dp))
+
 @Composable
 fun Field(
     label: String,
@@ -206,15 +318,27 @@ fun Field(
     placeholder: String = "",
     keyboard: KeyboardType = KeyboardType.Text,
     lines: Int = 1,
-) = OutlinedTextField(
-    value, onChange, modifier,
-    label = { Text(label) },
-    placeholder = { Text(placeholder, color = Color(0xFF6E6890)) },
-    keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-    singleLine = lines == 1,
-    minLines = lines,
-    shape = RoundedCornerShape(13.dp),
-)
+) = Column(modifier, Arrangement.spacedBy(8.dp)) {
+    Label(label)
+    BasicTextField(
+        value, onChange,
+        Modifier.fillMaxWidth().semantics { contentDescription = label },
+        textStyle = Type.input,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        singleLine = lines == 1,
+        cursorBrush = SolidColor(Colors.accent),
+        decorationBox = { inner ->
+            Box(
+                Modifier.fillMaxWidth().inputBox()
+                    .heightIn(min = if (lines == 1) 48.dp else 90.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+                if (lines == 1) Alignment.CenterStart else Alignment.TopStart,
+            ) {
+                if (value.isEmpty()) Text(placeholder, style = Type.input, color = Colors.placeholder)
+                inner()
+            }
+        },
+    )
+}
 
 /** 12-hour hour, minute and AM/PM input that reports 24-hour "HH:mm" whenever the three are valid. */
 @Composable
@@ -230,31 +354,44 @@ fun TimeField(label: String, value: String, onChange: (String) -> Unit) {
         if (h in 1..12 && m in 0..59) onChange("%02d:%02d".format(Locale.ROOT, h % 12 + if (pm) 12 else 0, m))
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label(label)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            val centered = Type.input.copy(fontSize = 17.sp, textAlign = TextAlign.Center)
+
             @Composable
-            fun box(text: String, description: String, set: (String) -> Unit) = OutlinedTextField(
+            fun box(text: String, hint: String, description: String, set: (String) -> Unit) = BasicTextField(
                 text,
                 { set(it.filter(Char::isDigit).take(2)); commit() },
-                Modifier.width(68.dp),
-                placeholder = { Text(description) },
+                Modifier.width(56.dp).semantics { contentDescription = "$label $description" },
+                textStyle = centered,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center, fontSize = 17.sp),
                 singleLine = true,
-                shape = RoundedCornerShape(13.dp),
+                cursorBrush = SolidColor(Colors.accent),
+                decorationBox = { inner ->
+                    Box(Modifier.inputBox().heightIn(min = 48.dp), Alignment.Center) {
+                        if (text.isEmpty()) Text(hint, style = centered, color = Colors.placeholder)
+                        inner()
+                    }
+                },
             )
-            box(hour, "8") { hour = it }
+            box(hour, "8", "hour") { hour = it }
             Text(":", fontSize = 18.sp)
-            box(minute, "00") { minute = it }
-            Spacer(Modifier.width(8.dp))
-            listOf(false to "AM", true to "PM").forEach { (isPm, text) ->
-                FilterChip(
-                    pm == isPm, { pm = isPm; commit() }, { Text(text) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        labelColor = Colors.muted, selectedContainerColor = Colors.accentSoft, selectedLabelColor = Colors.accent,
-                    ),
-                )
+            box(minute, "00", "minute") { minute = it }
+            Row(
+                Modifier.padding(start = 8.dp).clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, Colors.border, RoundedCornerShape(12.dp)),
+            ) {
+                listOf(false to "AM", true to "PM").forEach { (isPm, text) ->
+                    Box(
+                        Modifier.background(if (pm == isPm) Colors.accentSoft else Colors.input)
+                            .selectable(pm == isPm) { pm = isPm; commit() }
+                            .size(48.dp),
+                        Alignment.Center,
+                    ) {
+                        Text(text, style = Type.input.copy(fontSize = 14.sp), color = if (pm == isPm) Colors.accent else Colors.muted)
+                    }
+                }
             }
         }
     }
@@ -265,10 +402,10 @@ fun TimeField(label: String, value: String, onChange: (String) -> Unit) {
 fun DateField(label: String, value: String, minimum: LocalDate? = null, onChange: (String) -> Unit) {
     val context = LocalContext.current
     val date = runCatching { LocalDate.parse(value) }.getOrElse { LocalDate.now() }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label(label)
-        OutlinedButton(
-            {
+        Box(
+            Modifier.fillMaxWidth().inputBox().clickable(role = Role.Button) {
                 val dialog = DatePickerDialog(
                     context, { _, year, month, day -> onChange(LocalDate.of(year, month + 1, day).toString()) },
                     date.year, date.monthValue - 1, date.dayOfMonth,
@@ -277,9 +414,9 @@ fun DateField(label: String, value: String, minimum: LocalDate? = null, onChange
                     dialog.datePicker.minDate = minimum.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 }
                 dialog.show()
-            },
-            Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(13.dp),
-        ) { Text(shortDate(date), color = Colors.ink) }
+            }.heightIn(min = 48.dp).padding(horizontal = 14.dp),
+            Alignment.CenterStart,
+        ) { Text(shortDate(date), style = Type.input) }
     }
 }
 

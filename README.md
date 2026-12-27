@@ -90,4 +90,4 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) and the [Code of Conduct](./CODE_OF_CON
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](./LICENSE). The bundled Space Grotesk and Plus Jakarta Sans fonts are under the SIL Open Font License; see [`licenses/`](./licenses/).

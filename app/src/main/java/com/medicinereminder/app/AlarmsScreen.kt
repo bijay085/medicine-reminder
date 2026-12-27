@@ -34,12 +34,13 @@ fun AlarmsScreen(activity: MainActivity, data: AppData, update: ((AppData) -> Ap
         formOpen = true
     }
 
-    ScreenColumn {
+    Page({
         Header("ALARMS", "Your alarms", "One-off or repeating alerts — appointments, refills, anything.") {
             AppButton(if (formOpen) "Close" else "Add", icon = if (formOpen) Icons.Default.Close else Icons.Default.Add) {
                 if (formOpen) formOpen = false else open(null)
             }
         }
+    }) {
 
         if (formOpen) {
             key(editing?.id) {
@@ -58,16 +59,23 @@ fun AlarmsScreen(activity: MainActivity, data: AppData, update: ((AppData) -> Ap
 
         if (data.alarms.isEmpty() && !formOpen) {
             EmptyCard(Icons.Outlined.Alarm, "No alarms yet", "Add one for anything tied to a specific time — a one-off date, or a repeating weekly alert.") {
-                AppButton("Add an alarm") { open(null) }
+                FullButton("Add an alarm") { open(null) }
             }
         }
 
         data.alarms.sortedBy { if (it.repeat == "once") "${it.date}T${it.time}" else "9999-${it.time}" }.forEach { alarm ->
-            GlassCard {
-                Icon(if (alarm.repeat == "weekly") Icons.Default.Repeat else Icons.Default.Alarm, null, tint = Colors.accent)
-                Title(alarm.title)
-                Label(describe(alarm))
-                alarm.notes?.let { Muted(it) }
+            GlassCard(padding = PaddingValues(16.dp), gap = 14) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconBox(
+                        if (alarm.repeat == "weekly") Icons.Default.Repeat else Icons.Default.Alarm,
+                        40, 13, 18, fill = Colors.accentSoft,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Title(alarm.title)
+                        Caption(describe(alarm), Modifier.padding(top = 3.dp), Colors.accent)
+                        alarm.notes?.let { Muted(it, Modifier.padding(top = 4.dp)) }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     AppButton("Edit", Modifier.weight(1f), Kind.Secondary) { open(alarm) }
                     AppButton("Delete", Modifier.weight(1f), Kind.Danger) { deleting = alarm }
@@ -119,7 +127,7 @@ private fun AlarmForm(activity: MainActivity, existing: Alarm?, onSave: (Alarm) 
         }
     }
 
-    GlassCard {
+    GlassCard(padding = PaddingValues(18.dp), gap = 18) {
         Field("Name", title, { title = it }, placeholder = "e.g. Hospital appointment")
         Field("Notes (optional)", notes, { notes = it }, placeholder = "e.g. Bring insurance card")
         Chips("Repeat", listOf("once" to "One-off date", "weekly" to "Weekly"), { it == repeat }) { repeat = it }

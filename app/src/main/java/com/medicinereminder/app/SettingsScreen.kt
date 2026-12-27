@@ -1,5 +1,9 @@
 package com.medicinereminder.app
 
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -20,14 +24,20 @@ import java.io.File
 private const val BLOCKED = "Enable notifications for this app in your phone settings."
 
 @Composable
-private fun SwitchRow(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) =
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Title(title, Colors.accent)
-            Muted(text)
-        }
-        Switch(checked, onChange)
+private fun InfoRow(
+    icon: ImageVector,
+    title: String,
+    text: String,
+    tint: Color = Colors.accent,
+    action: @Composable () -> Unit = {},
+) = Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    IconBox(icon, tint = tint)
+    Column(Modifier.weight(1f)) {
+        Text(title, style = Type.h3, color = Colors.accent)
+        Muted(text, Modifier.padding(top = 4.dp))
     }
+    action()
+}
 
 @Composable
 fun SettingsScreen(activity: MainActivity, data: AppData, update: ((AppData) -> AppData) -> Unit) {
@@ -75,10 +85,9 @@ fun SettingsScreen(activity: MainActivity, data: AppData, update: ((AppData) -> 
         }.onFailure { notice = "Export failed" to "Something went wrong creating the backup file." }
     }
 
-    ScreenColumn {
-        Header("SETTINGS", "Preferences", "Meal times, hydration, and notifications.")
-
-        GlassCard {
+    val card = PaddingValues(20.dp)
+    Page({ Header("SETTINGS", "Preferences", "Meal times, hydration, and notifications.") }, gap = 16) {
+        GlassCard(padding = card, gap = 20) {
             Title("Default meal times")
             MEALS.forEach { meal ->
                 key(imported) {
@@ -95,26 +104,30 @@ fun SettingsScreen(activity: MainActivity, data: AppData, update: ((AppData) -> 
             }
         }
 
-        GlassCard {
+        GlassCard(padding = card, gap = 20) {
             Title("Snooze duration")
             Chips("\"+N min\" delays a dose by", listOf(5, 10, 15, 30).map { it to "$it min" }, { it == data.snoozeMinutes }) { minutes ->
                 update { it.copy(snoozeMinutes = minutes) }
             }
         }
 
-        GlassCard {
+        GlassCard(padding = card, gap = 20) {
             val water = data.water
             fun set(next: Water) = update { it.copy(water = next) }
             val next = nextPreview(data, "water", now)
-            SwitchRow(
+            InfoRow(
+                Icons.Outlined.WaterDrop,
                 "Water reminder",
                 when {
                     !water.enabled -> "A nudge to drink water, independent of your medicines."
                     next != null -> "Next: ${dayAndTime(next)}"
                     else -> "Pick at least one day below."
                 },
-                water.enabled,
-            ) { on -> if (on) ifAllowed { set(water.copy(enabled = true)) } else set(water.copy(enabled = false)) }
+            ) {
+                AppSwitch(water.enabled, "Enable water reminder") { on ->
+                    if (on) ifAllowed { set(water.copy(enabled = true)) } else set(water.copy(enabled = false))
+                }
+            }
             if (water.enabled) {
                 Chips("Schedule", listOf("interval" to "Every N hours", "weekly" to "Specific days"), { it == water.mode }) {
                     set(water.copy(mode = it))
@@ -130,21 +143,24 @@ fun SettingsScreen(activity: MainActivity, data: AppData, update: ((AppData) -> 
             }
         }
 
-        GlassCard {
+        GlassCard(padding = card, gap = 20) {
             val sleep = data.sleep
             fun set(next: Sleep) = update { it.copy(sleep = next) }
             val next = nextPreview(data, "sleep", now)
-            SwitchRow(
+            InfoRow(
+                Icons.Outlined.Bedtime,
                 "Sleep reminder",
                 if (next == null) "A daily nudge that it's time to sleep." else "Next: ${dayAndTime(next)}",
-                sleep.enabled,
-            ) { on -> if (on) ifAllowed { set(sleep.copy(enabled = true)) } else set(sleep.copy(enabled = false)) }
+            ) {
+                AppSwitch(sleep.enabled, "Enable sleep reminder") { on ->
+                    if (on) ifAllowed { set(sleep.copy(enabled = true)) } else set(sleep.copy(enabled = false))
+                }
+            }
             if (sleep.enabled) key(imported) { TimeField("Time", sleep.time) { set(sleep.copy(time = it)) } }
         }
 
-        GlassCard {
-            Title("Notifications", Colors.accent)
-            Muted("Send a test alert to confirm reminders work on this phone.")
+        GlassCard(padding = card, gap = 20) {
+            InfoRow(Icons.Outlined.Notifications, "Notifications", "Send a test alert to confirm reminders work on this phone.")
             FullButton("Send test notification", Kind.Secondary, Icons.Default.Notifications) {
                 ifAllowed {
                     scheduleTest(activity)
@@ -153,11 +169,12 @@ fun SettingsScreen(activity: MainActivity, data: AppData, update: ((AppData) -> 
             }
         }
 
-        GlassCard {
-            Title("If reminders arrive late or not at all", Colors.accent)
-            Muted(
+        GlassCard(padding = card, gap = 20) {
+            InfoRow(
+                Icons.Outlined.Alarm, "If reminders arrive late or not at all",
                 "A 5-second test always fires, but reminders hours away can get silently delayed or dropped by Android's " +
                     "battery saver. Fix it once: open this app's settings, allow \"Alarms & reminders\", and set battery usage to \"Unrestricted\".",
+                Colors.warning,
             )
             FullButton("Open app settings", Kind.Secondary, Icons.Default.Settings) {
                 activity.startActivity(
@@ -166,21 +183,20 @@ fun SettingsScreen(activity: MainActivity, data: AppData, update: ((AppData) -> 
             }
         }
 
-        GlassCard {
+        GlassCard(padding = card, gap = 20) {
             Title("Backup")
             Muted("Since nothing leaves this device, back up to a file every so often — or before switching phones.")
             FullButton("Export data", Kind.Secondary, Icons.Default.Download) { export() }
             FullButton("Import data", Kind.Danger, Icons.Default.CloudUpload) { confirmImport = true }
         }
 
-        GlassCard {
-            Title("Stored on this device", Colors.accent)
-            Muted("Medicines, meal times, and dose status stay local. There is no account or cloud sync.")
+        GlassCard(Modifier, PaddingValues(15.dp)) {
+            InfoRow(Icons.Outlined.VerifiedUser, "Stored on this device", "Medicines, meal times, and dose status stay local. There is no account or cloud sync.")
         }
 
         Text(
             "Medicine Reminder · v${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth(),
-            color = Colors.muted, fontSize = 12.sp, textAlign = TextAlign.Center,
+            style = Type.caption, textAlign = TextAlign.Center,
         )
     }
 

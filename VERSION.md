@@ -25,6 +25,14 @@ Always use `X.Y` here, never a real version number: release notes are found by m
 
 ---
 
+## [1.2] - 2026-12-27
+
+### Newly Added
+- None.
+
+### Fixes
+- The screens look like the earlier app again: its fonts, colours, buttons, cards, timeline and bottom bar.
+
 ## [1.1] - 2026-12-27
 
 ### Newly Added

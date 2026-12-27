@@ -1,5 +1,13 @@
 package com.medicinereminder.app
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
@@ -44,44 +52,52 @@ fun MedicinesScreen(activity: MainActivity, data: AppData, update: ((AppData) ->
         editorOpen = true
     }
 
-    ScreenColumn {
-        Header("MEDICINES", "Your medicines") { AppButton("Add", icon = Icons.Default.Add) { openNew() } }
-
+    Page({ Header("MEDICINES", "Your medicines") { AppButton("Add", icon = Icons.Default.Add) { openNew() } } }) {
         if (data.medicines.isEmpty()) {
             EmptyCard(Icons.Outlined.MedicalServices, "No medicines yet", "Enter the exact medicine, amount, and timing from your instructions.") {
-                AppButton("Add your first medicine") { openNew() }
+                FullButton("Add your first medicine") { openNew() }
             }
-            return@ScreenColumn
+            return@Page
         }
 
         val lastTaken = data.doseRecords.values.filter { it.status == "taken" && it.takenAt != null }
             .maxByOrNull { Instant.parse(it.takenAt!!) }
-        GlassCard {
-            Label(
-                "${data.medicines.size} total · ${data.medicines.count { it.enabled }} active · " +
-                    "${plain(data.medicines.sumOf { it.totalQuantity })} pills left",
-            )
-            Muted(
-                if (lastTaken == null) "Nothing taken yet"
-                else "${data.medicines.find { it.id == lastTaken.medicineId }?.name ?: "Medicine"} last taken ${clock(lastTaken.takenAt!!)}",
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Stat(Icons.Outlined.MedicalServices, Colors.accent, "${data.medicines.size}", "total")
+                Stat(Icons.Outlined.PowerSettingsNew, Colors.primary, "${data.medicines.count { it.enabled }}", "active")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Stat(Icons.Outlined.Layers, Colors.warning, plain(data.medicines.sumOf { it.totalQuantity }), "pills left")
+                Stat(
+                    Icons.Outlined.CheckCircle, Colors.primary,
+                    lastTaken?.let { taken -> data.medicines.find { it.id == taken.medicineId }?.name ?: "Medicine" } ?: "—",
+                    lastTaken?.let { "last taken ${clock(it.takenAt!!)}" } ?: "nothing taken yet",
+                )
+            }
         }
 
         data.medicines.forEach { medicine ->
             GlassCard(Modifier.alpha(if (medicine.enabled) 1f else 0.6f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Title(medicine.name) }
-                    Switch(medicine.enabled, { enabled ->
+                    Title(medicine.name, Modifier.weight(1f))
+                    AppSwitch(medicine.enabled, "${if (medicine.enabled) "Disable" else "Enable"} ${medicine.name}") { enabled ->
                         update { current ->
                             current.copy(medicines = current.medicines.map {
                                 if (it.id == medicine.id) it.copy(enabled = enabled, updatedAt = Instant.now().toString()) else it
                             })
                         }
-                    })
+                    }
                 }
-                Title("${plain(medicine.amount)} pill${if (medicine.amount == 1.0) "" else "s"} per dose", Colors.primary)
-                Muted("${medicine.schedules.size}x daily · ${plain(medicine.totalQuantity)} pills left · runs out ${medicine.endDate}")
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "${plain(medicine.amount)} pill${if (medicine.amount == 1.0) "" else "s"} per dose",
+                    Modifier.padding(top = 10.dp), style = Type.h3.copy(fontSize = 15.sp), color = Colors.primary,
+                )
+                Caption(
+                    "${medicine.schedules.size}x daily · ${plain(medicine.totalQuantity)} pills left · runs out ${medicine.endDate}",
+                    Modifier.padding(top = 3.dp),
+                )
+                Row(Modifier.padding(top = 18.dp), Arrangement.spacedBy(10.dp)) {
                     AppButton("Edit", Modifier.weight(1f), Kind.Secondary) {
                         editing = medicine
                         editorOpen = true
@@ -106,6 +122,14 @@ fun MedicinesScreen(activity: MainActivity, data: AppData, update: ((AppData) ->
         }
     }
 }
+
+@Composable
+private fun RowScope.Stat(icon: ImageVector, tint: Color, value: String, label: String) =
+    GlassCard(Modifier.weight(1f), PaddingValues(13.dp), gap = 3) {
+        Icon(icon, null, Modifier.size(16.dp), tint)
+        Text(value, Modifier.padding(top = 4.dp), style = Type.h3, maxLines = 1)
+        Caption(label)
+    }
 
 @Composable
 private fun MedicineForm(activity: MainActivity, medicine: Medicine?, onCancel: () -> Unit, onSave: (Medicine) -> Unit) {
@@ -156,18 +180,38 @@ private fun MedicineForm(activity: MainActivity, medicine: Medicine?, onCancel: 
         )
     }
 
-    ScreenColumn {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onCancel) { Text("‹ Cancel", color = Colors.accent) }
-            Spacer(Modifier.width(12.dp))
-            Title(if (medicine == null) "Add medicine" else "Edit medicine")
-        }
-
-        GlassCard {
-            TextButton({ aiOpen = !aiOpen }) {
-                Icon(Icons.Outlined.AutoAwesome, null, tint = Colors.accent)
-                Spacer(Modifier.width(8.dp))
-                Text("Fill from AI instead ${if (aiOpen) "▴" else "▾"}", color = Colors.accent)
+    val card = PaddingValues(18.dp)
+    Page(
+        {
+            Column {
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.width(76.dp).heightIn(min = 40.dp).clickable(role = Role.Button, onClick = onCancel),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.ChevronLeft, null, Modifier.size(18.dp), Colors.accent)
+                        Text("Cancel", style = Type.link)
+                    }
+                    Text(
+                        if (medicine == null) "Add medicine" else "Edit medicine",
+                        Modifier.weight(1f), style = Type.h2, textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.width(76.dp))
+                }
+                HorizontalDivider(color = Colors.border)
+                Spacer(Modifier.height(16.dp))
+            }
+        },
+        gap = 16,
+    ) {
+        GlassCard(padding = card, gap = 20) {
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { aiOpen = !aiOpen },
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp), Colors.accent)
+                Text("Fill from AI instead", Modifier.weight(1f), style = Type.h3, color = Colors.accent)
+                Icon(if (aiOpen) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp), Colors.muted)
             }
             if (aiOpen) {
                 Muted("Copy the prompt, paste it into any AI chat along with your prescription, then paste the JSON it replies with below.")
@@ -196,39 +240,47 @@ private fun MedicineForm(activity: MainActivity, medicine: Medicine?, onCancel: 
             }
         }
 
-        GlassCard {
+        GlassCard(padding = card, gap = 20) {
             Field("Medicine name", name, { name = it }, placeholder = "e.g. Amoxicillin")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field("Pills per dose", amount, { amount = it }, Modifier.weight(1f), "1", KeyboardType.Decimal)
-                Field("Pills you have", total, { total = it }, Modifier.weight(1f), "30", KeyboardType.Number)
-            }
+            Field("Pills per dose", amount, { amount = it }, placeholder = "1", keyboard = KeyboardType.Decimal)
+            Field("Pills you have", total, { total = it }, placeholder = "30", keyboard = KeyboardType.Number)
             DateField("Start date", start) { start = it }
             val perDose = number(amount)
             val quantity = number(total)
             val from = runCatching { LocalDate.parse(start) }.getOrNull()
             if (perDose != null && quantity != null && from != null) {
                 val days = daysOfSupply(quantity, perDose, schedules.size)
-                Text(
-                    "Lasts $days day${if (days == 1) "" else "s"} · runs out ${from.plusDays(days - 1L)}",
-                    color = Colors.accent,
-                )
+                Row(
+                    Modifier.fillMaxWidth().background(Colors.accentSoft, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.CalendarToday, null, Modifier.size(16.dp), Colors.accent)
+                    Caption(
+                        "Lasts $days day${if (days == 1) "" else "s"} · runs out ${from.plusDays(days - 1L)}",
+                        color = Colors.accent,
+                    )
+                }
             }
         }
 
         Column {
             Title("Reminder times")
-            Muted("Add each daily time for this medicine.")
+            Caption("Add each daily time for this medicine.", Modifier.padding(top = 2.dp))
         }
 
         schedules.forEachIndexed { index, schedule ->
             key(schedule.id, filled) {
-                GlassCard {
+                GlassCard(padding = card, gap = 20) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { Label("Time ${index + 1}") }
                         if (schedules.size > 1) {
-                            TextButton({ schedules = schedules.filterIndexed { i, _ -> i != index } }) {
-                                Text("Remove", color = Colors.danger)
-                            }
+                            Caption(
+                                "Remove",
+                                Modifier.clickable(role = Role.Button) { schedules = schedules.filterIndexed { i, _ -> i != index } }
+                                    .padding(horizontal = 4.dp, vertical = 12.dp),
+                                Colors.danger,
+                            )
                         }
                     }
                     Chips("Type", listOf("meal" to "With a meal", "fixed" to "Fixed time"), { it == schedule.type }) {
