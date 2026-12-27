@@ -899,6 +899,10 @@ Build
 CURRENT PROGRESS
 ================
 
+The app was converted to native Kotlin (Jetpack Compose). The stack notes below
+about React Native and Expo are history. Notification TAKEN and +15 MIN actions
+are still not implemented.
+
 Status:
 Phases 1-3 core implementation complete.
 Android notification integration and APK work remain.

@@ -1,0 +1,60 @@
+name: Auto Tag and Release
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - app/build.gradle.kts
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Create a release for this version, if it has not been tagged yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          TAG="v$VERSION_NAME"
+
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists, nothing to do."
+            exit 0
+          fi
+
+          # VERSION.md's own Rules section uses a "## [X.Y] - YYYY-MM-DD"
+          # format example that can accidentally contain the real version
+          # number as a worked example (e.g. "0.7 to 0.8"). Only match a
+          # heading followed by a real digit date, and take the LAST such
+          # match, since real entries are added below the rules/template text.
+          NOTES=$(python3 - "$VERSION_NAME" <<'PYEOF'
+          import re, sys
+          version_name = sys.argv[1]
+          content = open("VERSION.md").read()
+          pattern = r"## \[" + re.escape(version_name) + r"\] - \d{4}-\d{2}-\d{2}.*?(?=\n## \[|\Z)"
+          matches = list(re.finditer(pattern, content, re.S))
+          if matches:
+              body = matches[-1].group(0)
+              body = re.sub(r"^## \[.*?\] - \d{4}-\d{2}-\d{2}\n*", "", body).strip()
+              print(body)
+          else:
+              print(f"Release {version_name}")
+          PYEOF
+          )
+
+          gh release create "$TAG" --title "$TAG" --notes "$NOTES" --target master
+
+          # The default GITHUB_TOKEN cannot trigger a new workflow run from the
+          # release it just created (GitHub blocks that to prevent loops), so
+          # kick off the APK build directly. workflow_dispatch is exempt from
+          # that restriction.
+          gh workflow run release-apk.yml --ref master -f tag="$TAG"
