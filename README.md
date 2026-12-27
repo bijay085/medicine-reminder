@@ -4,6 +4,12 @@ A native Android (Kotlin, Jetpack Compose) app for keeping a simple local medici
 
 This repository contains an active v1 implementation. It is not a medical advice, diagnosis, dosage, or prescribing tool. Users must enter and verify the medicine, amount, and schedule themselves.
 
+## Install
+
+Download the APK from the [latest release](https://github.com/bijay085/medicine-reminder/releases/latest), open it on your phone and allow installing from that source. It needs Android 7.0 or newer. Each release has a `.sha256` file to check the download.
+
+If you have the earlier React Native version, export a backup, uninstall it, install this one and import the backup.
+
 ## Current features
 
 - Today's timeline with meal events and medicine doses.
@@ -28,9 +34,9 @@ The app stores data on the device. There is no account, backend, cloud database,
 
 The app does not infer dosage from a medicine name and does not provide medical instructions for missed doses. Notification delivery depends on Android notification permission and device background/battery settings.
 
-## Build
+## Build from source
 
-Open the project in Android Studio, or with the Android SDK and Java 17+ available:
+You need the Android SDK (API 37) and Java 17 or newer. Open the project in Android Studio, or run:
 
 ```bash
 ./gradlew :app:testDebugUnitTest   # logic tests
@@ -45,6 +51,28 @@ One-time setup, before the first release: run [`tools/setup-signing.ps1`](./tool
 
 The application ID is `com.medicinereminder.app`. The native app is signed with a new key, so an older install must be removed first (export a backup, then import it).
 
+## Permissions
+
+| Permission | Why |
+|---|---|
+| Notifications | To show reminders. |
+| Exact alarms | To fire reminders at the set time. |
+| Run at startup | To restore reminders after a restart. |
+| Vibrate | For reminder notifications. |
+
+The app has no internet permission.
+
+## Project layout
+
+All code is in `app/src/main/java/com/medicinereminder/app/`:
+
+| File | Contents |
+|---|---|
+| `Data.kt` | Saved data and the backup format |
+| `Schedule.kt` | Timeline and reminder calculations |
+| `Reminders.kt` | Alarms and notifications |
+| `*Screen.kt`, `Ui.kt`, `MainActivity.kt` | Screens and shared controls |
+
 ## Notification notes
 
 - Android notification permission is requested when a reminder is first needed.
@@ -56,6 +84,10 @@ The application ID is `com.medicinereminder.app`. The native app is signed with 
 
 App data is stored on the device. Settings can export a JSON backup and import it later; backups from the earlier React Native app import too.
 
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) and the [Code of Conduct](./CODE_OF_CONDUCT.md). Report security problems as described in [SECURITY.md](./SECURITY.md). Release history is in [VERSION.md](./VERSION.md).
+
 ## License
 
-See [`LICENSE`](./LICENSE).
+[MIT](./LICENSE)
